@@ -18,7 +18,8 @@ namespace HospitalSystem.Common
             return _items.FirstOrDefault(x => (Guid)x.GetType().GetProperty("Id")?.GetValue(x) == id);
         }
 
-        public void Update(T element) 
+        public void Update(T element)
+        { }
 
         public void Remove(T element) => _items.Remove(element);
     }
