@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HospitalSystem.Common\HospitalSystem.Common.csproj" />
+    <ProjectReference Include="..\HospitalSystem.Infrastructure\HospitalSystem.Infrastructure.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

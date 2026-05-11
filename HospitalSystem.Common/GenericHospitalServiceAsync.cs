@@ -1,72 +1,84 @@
 ﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.Collections.Concurrent;
+using HospitalSystem.Common;
+using HospitalSystem.Infrastructure; 
+using HospitalSystem.Infrastructure.Models; 
 
-namespace HospitalSystem.Common
+Console.WriteLine("--- Hospital Management System v3.0 (EF Core + SQLite) ---");
+
+
+using var dbContext = new HospitalSystemContext();
+var repository = new Repository<PatientModel>(dbContext);
+
+
+var service = new GenericHospitalServiceAsync<PatientModel>(repository, dbContext);
+
+var tempBag = new ConcurrentBag<PatientModel>();
+
+Console.WriteLine("Generating 1000 patients in parallel for Database...");
+
+Parallel.For(0, 1000, i =>
 {
-    public class GenericHospitalServiceAsync<T> : ICrudServiceAsync<T> where T : class
+    
+    tempBag.Add(new PatientModel
     {
-        private readonly List<T> _items = new List<T>();
-        private readonly string _filePath;
-        private readonly SemaphoreSlim _lock = new SemaphoreSlim(1, 1);
+        Name = "Patient_" + Guid.NewGuid().ToString().Substring(0, 5),
+        Age = new Random().Next(18, 90),
+        Diagnosis = i % 2 == 0 ? "Flu" : "Healthy"
+    });
+});
 
-        // ОСЬ ЦЕЙ КОНСТРУКТОР, ЯКОГО НЕ ВИСТАЧАЛО:
-        public GenericHospitalServiceAsync(string fileName)
-        {
-            _filePath = fileName;
-        }
-
-        public async Task<bool> CreateAsync(T element)
-        {
-            await _lock.WaitAsync();
-            try
-            {
-                _items.Add(element);
-                return true;
-            }
-            finally { _lock.Release(); }
-        }
-
-        public async Task<IEnumerable<T>> ReadAllAsync() => _items.ToList();
-
-        public async Task<IEnumerable<T>> ReadAllAsync(int page, int amount)
-        {
-            return _items.Skip((page - 1) * amount).Take(amount).ToList();
-        }
-
-        public async Task<T> ReadAsync(Guid id)
-        {
-            return _items.FirstOrDefault(x => (Guid)x.GetType().GetProperty("Id")?.GetValue(x) == id);
-        }
-
-        public async Task<bool> UpdateAsync(T element) => true;
-
-        public async Task<bool> RemoveAsync(T element)
-        {
-            await _lock.WaitAsync();
-            try { return _items.Remove(element); }
-            finally { _lock.Release(); }
-        }
-
-        public async Task<bool> SaveAsync()
-        {
-            await _lock.WaitAsync();
-            try
-            {
-                var json = JsonSerializer.Serialize(_items);
-                await File.WriteAllTextAsync(_filePath, json);
-                return true;
-            }
-            catch { return false; }
-            finally { _lock.Release(); }
-        }
-
-        public IEnumerator<T> GetEnumerator() => _items.GetEnumerator();
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    }
+Console.WriteLine("Adding patients to the service...");
+foreach (var p in tempBag)
+{
+    await service.CreateAsync(p);
 }
+
+
+Console.WriteLine("Saving data to hospital.db...");
+await service.SaveAsync();
+
+Console.WriteLine("Generation and Database update complete!");
+
+
+var all = await service.ReadAllAsync();
+var allList = all.ToList();
+
+Console.WriteLine($"\n--- Database Statistics ---");
+Console.WriteLine($"Total objects in DB: {allList.Count}");
+
+if (allList.Any())
+{
+    Console.WriteLine($"Minimum Age: {allList.Min(x => x.Age)}");
+    Console.WriteLine($"Maximum Age: {allList.Max(x => x.Age)}");
+    Console.WriteLine($"Average Age: {allList.Average(x => x.Age):F2}");
+}
+
+
+DemonstratePrimitives();
+
+void DemonstratePrimitives()
+{
+    Console.WriteLine("\n--- Synchronization Primitives Demonstration ---");
+
+    object locker = new object();
+    lock (locker) { Console.WriteLine("1. Lock: Critical section accessed."); }
+
+    SemaphoreSlim sem = new SemaphoreSlim(1, 1);
+    sem.Wait();
+    Console.WriteLine("2. Semaphore: Successfully entered.");
+    sem.Release();
+
+    AutoResetEvent waitHandler = new AutoResetEvent(false);
+    Task.Run(() => { Thread.Sleep(300); waitHandler.Set(); });
+    Console.WriteLine("3. AutoResetEvent: Waiting for signal...");
+    waitHandler.WaitOne();
+    Console.WriteLine("   Signal received!");
+}
+
+Console.WriteLine("\nDone! Press any key to exit...");
+Console.ReadKey();
