@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="HospitalSystem.Common/HospitalSystem.Common.csproj" />
+  <Project Path="HospitalSystem.Console/HospitalSystem.Console.csproj" />
+  <Project Path="HospitalSystem.Infrastructure/HospitalSystem.Infrastructure.csproj" Id="33ef382d-6d02-4f94-b8d6-0fadf38d2fd8" />
+</Solution>
