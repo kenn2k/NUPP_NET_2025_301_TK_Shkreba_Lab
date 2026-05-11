@@ -1,84 +1,51 @@
 ﻿using System;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Collections;
 using System.Collections.Generic;
-using System.Collections.Concurrent;
-using HospitalSystem.Common;
-using HospitalSystem.Infrastructure; 
-using HospitalSystem.Infrastructure.Models; 
+using System.Linq;
+using System.Threading.Tasks;
+using HospitalSystem.Infrastructure;
+using HospitalSystem.Infrastructure.Models;
 
-Console.WriteLine("--- Hospital Management System v3.0 (EF Core + SQLite) ---");
-
-
-using var dbContext = new HospitalSystemContext();
-var repository = new Repository<PatientModel>(dbContext);
-
-
-var service = new GenericHospitalServiceAsync<PatientModel>(repository, dbContext);
-
-var tempBag = new ConcurrentBag<PatientModel>();
-
-Console.WriteLine("Generating 1000 patients in parallel for Database...");
-
-Parallel.For(0, 1000, i =>
+namespace HospitalSystem.Common
 {
-    
-    tempBag.Add(new PatientModel
+    public class GenericHospitalServiceAsync<T> : ICrudServiceAsync<T> where T : class
     {
-        Name = "Patient_" + Guid.NewGuid().ToString().Substring(0, 5),
-        Age = new Random().Next(18, 90),
-        Diagnosis = i % 2 == 0 ? "Flu" : "Healthy"
-    });
-});
+        private readonly IRepository<T> _repository;
+        private readonly HospitalSystemContext _context;
 
-Console.WriteLine("Adding patients to the service...");
-foreach (var p in tempBag)
-{
-    await service.CreateAsync(p);
+        public GenericHospitalServiceAsync(IRepository<T> repository, HospitalSystemContext context)
+        {
+            _repository = repository;
+            _context = context;
+        }
+
+        public async Task<bool> CreateAsync(T element)
+        {
+            await _repository.AddAsync(element);
+            return true;
+        }
+
+        public async Task<IEnumerable<T>> ReadAllAsync() => await _repository.GetAllAsync();
+
+        public async Task<IEnumerable<T>> ReadAllAsync(int page, int amount)
+        {
+            var all = await _repository.GetAllAsync();
+            return all.Skip((page - 1) * amount).Take(amount);
+        }
+
+        public async Task<T> ReadAsync(Guid id) => throw new NotSupportedException("Use Int Id");
+
+        public async Task<bool> UpdateAsync(T element) { await _repository.UpdateAsync(element); return true; }
+
+        public async Task<bool> RemoveAsync(T element) { await _repository.DeleteAsync(element); return true; }
+
+        public async Task<bool> SaveAsync()
+        {
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        public IEnumerator<T> GetEnumerator() => ReadAllAsync().Result.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 }
-
-
-Console.WriteLine("Saving data to hospital.db...");
-await service.SaveAsync();
-
-Console.WriteLine("Generation and Database update complete!");
-
-
-var all = await service.ReadAllAsync();
-var allList = all.ToList();
-
-Console.WriteLine($"\n--- Database Statistics ---");
-Console.WriteLine($"Total objects in DB: {allList.Count}");
-
-if (allList.Any())
-{
-    Console.WriteLine($"Minimum Age: {allList.Min(x => x.Age)}");
-    Console.WriteLine($"Maximum Age: {allList.Max(x => x.Age)}");
-    Console.WriteLine($"Average Age: {allList.Average(x => x.Age):F2}");
-}
-
-
-DemonstratePrimitives();
-
-void DemonstratePrimitives()
-{
-    Console.WriteLine("\n--- Synchronization Primitives Demonstration ---");
-
-    object locker = new object();
-    lock (locker) { Console.WriteLine("1. Lock: Critical section accessed."); }
-
-    SemaphoreSlim sem = new SemaphoreSlim(1, 1);
-    sem.Wait();
-    Console.WriteLine("2. Semaphore: Successfully entered.");
-    sem.Release();
-
-    AutoResetEvent waitHandler = new AutoResetEvent(false);
-    Task.Run(() => { Thread.Sleep(300); waitHandler.Set(); });
-    Console.WriteLine("3. AutoResetEvent: Waiting for signal...");
-    waitHandler.WaitOne();
-    Console.WriteLine("   Signal received!");
-}
-
-Console.WriteLine("\nDone! Press any key to exit...");
-Console.ReadKey();
