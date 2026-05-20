@@ -1,14 +1,16 @@
-﻿using System;
+﻿using HospitalSystem.Common;
+using HospitalSystem.Infrastructure;
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Collections.Generic;
-using System.Collections.Concurrent;
-using HospitalSystem.Common;
 
 
 
-var service = new GenericHospitalServiceAsync<Patient>("patients.json");
+using var context = new HospitalSystemContext(new Microsoft.EntityFrameworkCore.DbContextOptions<HospitalSystemContext>());
+var repository = new Repository<Patient>(context);
 
 var tempBag = new ConcurrentBag<Patient>();
 

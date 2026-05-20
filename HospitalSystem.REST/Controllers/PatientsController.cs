@@ -1,10 +1,13 @@
-using Microsoft.AspNetCore.Mvc;
 using HospitalSystem.Common;
+using HospitalSystem.Infrastructure; 
 using HospitalSystem.Infrastructure.Models;
 using HospitalSystem.REST.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalSystem.REST.Controllers
 {
+    [Authorize] 
     [ApiController]
     [Route("api/[controller]")]
     public class PatientsController : ControllerBase
@@ -17,6 +20,7 @@ namespace HospitalSystem.REST.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "Admin,Doctor,Patient")] 
         public async Task<ActionResult<IEnumerable<PatientModel>>> GetAll()
         {
             var patients = await _service.ReadAllAsync();
@@ -24,34 +28,39 @@ namespace HospitalSystem.REST.Controllers
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<PatientModel>> GetById(int id)
+        [Authorize(Roles = "Admin,Doctor,Patient")]
+        public async Task<ActionResult<PatientModel>> GetById(Guid id) 
         {
-            var all = await _service.ReadAllAsync();
-            var patient = all.FirstOrDefault(p => p.Id == id);
-
-            if (patient == null) return NotFound(); 
+            var patient = await _service.ReadAsync(id); 
+            if (patient == null) return NotFound();
             return Ok(patient);
         }
 
         [HttpPost]
+        [Authorize(Roles = "Admin,Doctor")] 
         public async Task<ActionResult> Create(PatientDto dto)
         {
-            var newPatient = new PatientModel { Name = dto.Name, Age = dto.Age, Diagnosis = dto.Diagnosis };
+            var newPatient = new PatientModel
+            {
+                Id = Guid.NewGuid(), 
+                Name = dto.Name,
+                Age = dto.Age,
+                Diagnosis = dto.Diagnosis
+            };
             await _service.CreateAsync(newPatient);
-            await _service.SaveAsync();
 
-            return CreatedAtAction(nameof(GetById), new { id = newPatient.Id }, newPatient); 
+
+            return CreatedAtAction(nameof(GetById), new { id = newPatient.Id }, newPatient);
         }
 
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        [Authorize(Roles = "Admin")] 
+        public async Task<IActionResult> Delete(Guid id)
         {
-            var all = await _service.ReadAllAsync();
-            var patient = all.FirstOrDefault(p => p.Id == id);
+            var patient = await _service.ReadAsync(id);
             if (patient == null) return NotFound();
 
             await _service.RemoveAsync(patient);
-            await _service.SaveAsync();
             return NoContent();
         }
     }
